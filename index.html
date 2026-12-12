@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Kalkulator Redaman Splitter FTTH</title>
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--ink:#17212b;--muted:#64748b;--line:#dce4e9;--accent:#0f766e;--accent2:#115e59;--soft:#e7f5f2;--warn:#fff7e6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(120deg,#0f766e,#164e63);color:white;padding:30px 18px}
+.wrap{max-width:980px;margin:auto;padding:0 16px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 8px}
+header p{margin:0;color:#d8efec}
+main{padding:22px 0 44px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 5px 18px #12202b0a}
+h2{font-size:19px;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:block;font-weight:650;margin-bottom:6px}select,input{width:100%;padding:12px;border:1px solid #cbd5df;border-radius:10px;background:white;color:var(--ink);font:inherit}
+.hint{font-size:12px;color:var(--muted);margin-top:5px}
+button{border:0;border-radius:10px;padding:13px 20px;background:var(--accent);color:white;font:700 15px inherit;cursor:pointer}
+button:hover{background:var(--accent2)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #5eead4;outline-offset:2px}
+.actions{display:flex;gap:10px;align-items:center;margin-top:17px;flex-wrap:wrap}.secondary{background:#e8eef2;color:#263746}.secondary:hover{background:#dce5eb}
+.notice{background:var(--warn);border:1px solid #f3dfad;padding:12px 14px;border-radius:10px;color:#704c0c;font-size:13px;margin-top:14px}
+.result{display:none}.result.show{display:block}.summary{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.metric{background:var(--soft);padding:12px 15px;border-radius:12px;min-width:160px}.metric small{display:block;color:var(--muted)}.metric strong{font-size:21px}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:left}th{background:#f2f7f7;font-size:13px}
+.num{text-align:right;font-variant-numeric:tabular-nums}.tag{display:inline-block;padding:3px 8px;background:#edf2f7;border-radius:20px;font-size:12px}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:12px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}.card{padding:16px}th,td{padding:9px 6px;font-size:13px}.metric{flex:1}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Kalkulator Redaman Splitter FTTH</h1>
+<p>Hitung perkiraan daya keluaran pada setiap port splitter berdasarkan redaman input dan jenis splitter.</p>
+</div></header>
+<main class="wrap">
+<section class="card">
+<h2>Pengaturan perhitungan</h2>
+<div class="grid">
+<div>
+<label for="type">Jenis splitter</label>
+<select id="type"><option value="ratio">Splitter rasio (asymmetric)</option><option value="plc">Splitter pasif PLC (balanced)</option></select>
+<div class="hint">Pilih jenis splitter yang akan dihitung.</div>
+</div>
+<div>
+<label for="split">Rasio splitter</label>
+<select id="split"></select>
+<div class="hint" id="ratioHint">Splitter rasio menghasilkan dua keluaran: port kecil dan port besar.</div>
+</div>
+<div>
+<label for="inputPower">Redaman / daya input (dBm)</label>
+<input id="inputPower" type="number" step="0.01" placeholder="Contoh: -5.00">
+<div class="hint">Masukkan nilai daya optik yang terukur di input splitter dalam dBm.</div>
+</div>
+<div>
+<label for="extraLoss">Redaman tambahan (dB) — opsional</label>
+<input id="extraLoss" type="number" min="0" step="0.01" value="0">
+<div class="hint">Untuk memasukkan total redaman tambahan sebelum keluaran splitter. Isi 0 jika tidak ada.</div>
+</div>
+</div>
+<div class="actions">
+<button id="start">Start perhitungan</button>
+<button class="secondary" id="reset" type="button">Reset</button>
+</div>
+<div class="notice">Hasil adalah estimasi berdasarkan tabel redaman pada referensi gambar. Pastikan satuan input adalah dBm, sedangkan nilai loss splitter dan redaman tambahan adalah dB.</div>
+</section>
+
+<section class="card result" id="result" aria-live="polite">
+<h2>Hasil perhitungan</h2>
+<div class="summary">
+<div class="metric"><small>Daya input</small><strong id="showInput">—</strong></div>
+<div class="metric"><small>Redaman splitter</small><strong id="showLoss">—</strong></div>
+<div class="metric"><small>Redaman tambahan</small><strong id="showExtra">—</strong></div>
+</div>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Port keluaran</th><th class="num">Rasio daya</th><th class="num">Loss splitter</th><th class="num">Daya output</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<p class="hint" id="formula"></p>
+</section>
+
+<section class="card">
+<h2>Catatan metode</h2>
+<ul>
+<li>Splitter rasio: loss port kecil dan port besar diambil dari tabel “Loss Redaman” pada gambar referensi.</li>
+<li>Splitter PLC: loss tiap port memakai nilai pada tabel PLC (1:2 = 3,25 dB; 1:4 = 7 dB; 1:8 = 10 dB; 1:16 = 13,5 dB; 1:32 = 17 dB; 1:64 = 20 dB).</li>
+<li>Rumus: <b>Daya output (dBm) = daya input (dBm) − loss splitter (dB) − redaman tambahan (dB)</b>.</li>
+</ul>
+<div class="notice">Catatan data: tabel rasio pada gambar kedua memuat angka yang berbeda dari tabel referensi lengkap pada gambar pertama/ketiga, serta beberapa baris kosong. Kalkulator ini memakai tabel referensi lengkap pada gambar pertama/ketiga agar semua pilihan rasio yang tersedia dapat dihitung.</div>
+</section>
+<footer>Kalkulator lokal • Tidak mengirim atau menyimpan data pengukuran ke server</footer>
+</main>
+<script>
+const ratioData = [
+ ["1:99",20.2,0.24],["2:98",17.19,0.29],["3:97",15.43,0.33],
+ ["4:96",14.18,0.38],["5:95",13.21,0.42],["6:94",12.42,0.47],
+ ["7:93",11.75,0.52],["8:92",11.17,0.56],["9:91",10.66,0.61],
+ ["10:90",10.2,0.66],["12:88",9.41,0.76],["15:85",8.44,0.91],
+ ["18:82",7.65,1.06],["20:80",7.19,1.17],["22:78",6.78,1.28],
+ ["25:75",6.22,1.45],["28:72",5.73,1.63],["30:70",5.43,1.75],
+ ["35:65",4.76,2.07],["40:60",4.18,2.42],["45:55",3.67,2.8],
+ ["50:50",3.21,3.21]
+];
+const plcData = [
+ ["1:2",2,3.25],["1:4",4,7],["1:8",8,10],
+ ["1:16",16,13.5],["1:32",32,17],["1:64",64,20]
+];
+const typeEl=document.getElementById('type'), splitEl=document.getElementById('split');
+const hintEl=document.getElementById('ratioHint'), resultEl=document.getElementById('result');
+function loadOptions(){
+ const plc=typeEl.value==='plc'; const data=plc?plcData:ratioData;
+ splitEl.innerHTML=data.map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('');
+ hintEl.textContent=plc?'Splitter PLC membagi daya secara seimbang ke seluruh port.':'Splitter rasio menghasilkan dua keluaran: port kecil dan port besar.';
+ resultEl.classList.remove('show');
+}
+function fmt(n){return n.toFixed(2).replace('.',',');}
+typeEl.addEventListener('change',loadOptions);
+document.getElementById('start').addEventListener('click',()=>{
+ const input=Number(document.getElementById('inputPower').value);
+ const extra=Number(document.getElementById('extraLoss').value||0);
+ if(document.getElementById('inputPower').value.trim()===''||!Number.isFinite(input)){
+  alert('Masukkan nilai daya input dalam dBm.');return;
+ }
+ if(!Number.isFinite(extra)||extra<0){alert('Redaman tambahan harus berupa angka 0 atau lebih.');return;}
+ const plc=typeEl.value==='plc', data=(plc?plcData:ratioData)[Number(splitEl.value)];
+ const rows=document.getElementById('rows'); rows.innerHTML='';
+ document.getElementById('showInput').textContent=fmt(input)+' dBm';
+ document.getElementById('showExtra').textContent=fmt(extra)+' dB';
+ if(plc){
+  const [ratio,count,loss]=data;
+  document.getElementById('showLoss').textContent=fmt(loss)+' dB / port';
+  for(let i=1;i<=count;i++){
+   const output=input-loss-extra;
+   rows.insertAdjacentHTML('beforeend',`<tr><td>Port ${i}</td><td class="num">1/${count}</td><td class="num">${fmt(loss)} dB</td><td class="num"><b>${fmt(output)} dBm</b></td></tr>`);
+  }
+  document.getElementById('formula').textContent=`Rasio ${ratio}: setiap port menggunakan nilai loss PLC yang sama.`;
+ }else{
+  const [ratio,smallLoss,bigLoss]=data;
+  document.getElementById('showLoss').textContent=fmt(smallLoss)+' / '+fmt(bigLoss)+' dB';
+  const [small,big]=ratio.split(':').map(Number);
+  const outputSmall=input-smallLoss-extra, outputBig=input-bigLoss-extra;
+  rows.insertAdjacentHTML('beforeend',`<tr><td>Port rasio kecil</td><td class="num">${small}%</td><td class="num">${fmt(smallLoss)} dB</td><td class="num"><b>${fmt(outputSmall)} dBm</b></td></tr>`);
+  rows.insertAdjacentHTML('beforeend',`<tr><td>Port rasio besar</td><td class="num">${big}%</td><td class="num">${fmt(bigLoss)} dB</td><td class="num"><b>${fmt(outputBig)} dBm</b></td></tr>`);
+  document.getElementById('formula').textContent=`Rasio ${ratio}: port rasio kecil memakai loss ${fmt(smallLoss)} dB dan port rasio besar memakai loss ${fmt(bigLoss)} dB.`;
+ }
+ resultEl.classList.add('show');
+ resultEl.scrollIntoView({behavior:'smooth',block:'start'});
+});
+document.getElementById('reset').addEventListener('click',()=>{
+ document.getElementById('inputPower').value='';
+ document.getElementById('extraLoss').value='0';
+ resultEl.classList.remove('show');
+});
+loadOptions();
+</script>
+</body>
+</html>
